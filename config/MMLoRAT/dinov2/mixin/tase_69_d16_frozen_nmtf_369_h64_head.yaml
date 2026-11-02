@@ -1,0 +1,46 @@
+﻿- path: "logging.tags"
+  action: "append"
+  value: "TASE-69-D16-Frozen+NMTF-369-H64+Head"
+
+- path: "model.tase"
+  action: "merge"
+  value:
+    enable: true
+    subspace_dim: 16
+    gamma_init: 0.0
+    lambda_pos_init: 0.0
+    lambda_neg_init: 0.0
+    base_pos: 1.0
+    eps: 1.e-4
+    dropout: 0.
+    loc: [6, 9]
+    train_only: true
+    train_head: false
+    trainable: false
+
+- path: "model.mtf"
+  action: "merge"
+  value:
+    enable: true
+    ranks: [4, 8, 8, 4]
+    inter_dim: 16
+    gate_init: 0.0
+    dropout: 0.
+    mode_gate: false
+    modality_scale: false
+    nonlinear: true
+    nonlinear_hidden_dim: 64
+    nonlinear_dropout: 0.
+    nonlinear_init_zero: true
+    loc: [3, 6, 9]
+    head_fusion: false
+    train_only: true
+    train_head: true
+    trainable: true
+
+- path: "run.runner.train.optimization.optimizer.per_parameter"
+  action: "replace"
+  value:
+    - name_regex: "^mtf_(head|layers)"
+      lr_mult: 2.0
+    - type: "zero_1d_param_weight_decay"

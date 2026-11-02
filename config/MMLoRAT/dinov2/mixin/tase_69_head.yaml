@@ -1,0 +1,31 @@
+- path: "logging.tags"
+  action: "append"
+  value: "TASE-69+Head"
+
+- path: "model.mtf"
+  action: "merge"
+  value:
+    enable: false
+
+- path: "model.tase"
+  action: "merge"
+  value:
+    enable: true
+    subspace_dim: 16
+    gamma_init: 0.0
+    lambda_pos_init: 0.0
+    lambda_neg_init: 0.0
+    base_pos: 1.0
+    eps: 1.e-4
+    dropout: 0.
+    loc: [6, 9]
+    train_only: true
+    train_head: true
+    trainable: true
+
+- path: "run.runner.train.optimization.optimizer.per_parameter"
+  action: "replace"
+  value:
+    - name_regex: "^tase_layers"
+      lr_mult: 2.0
+    - type: "zero_1d_param_weight_decay"

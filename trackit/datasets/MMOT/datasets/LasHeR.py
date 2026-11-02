@@ -1,0 +1,111 @@
+# Add LasHeR dataset
+
+import os
+import numpy as np
+from PIL import Image, UnidentifiedImageError
+
+from trackit.datasets.common.seed import BaseSeed
+from trackit.datasets.MMOT.constructor import MultiModalObjectTrackingDatasetConstructor
+
+
+_BAD_SEQUENCE_NAMES = {
+    'train': {'blueboy85', 'cameraman_1202', 'mirroratleft'},
+    'test': set(),
+}
+
+_IMAGE_FILE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp'}
+
+
+def _filter_bad_sequence_names(sequence_names, split):
+    bad_sequence_names = _BAD_SEQUENCE_NAMES.get(split, set())
+    return [name for name in sequence_names if name not in bad_sequence_names]
+
+
+class LasHeR_Seed(BaseSeed):
+    def __init__(self, root_path: str = None, data_split: str = ('train', 'test')):
+        if root_path is None:
+            # get the path from `consts.yaml` file
+            root_path = self.get_path_from_config('LasHeR_PATH')
+
+        super(LasHeR_Seed, self).__init__(
+            'LasHeR',  # dataset name
+            root_path,  # dataset root path
+            supported_data_splits=('train', 'test'),
+            data_split=data_split,
+        )
+
+    def construct(self, constructor: MultiModalObjectTrackingDatasetConstructor):
+        # Implement the dataset construction logic here
+        if self.data_split[0] == 'train':
+            root_path = os.path.join(self.root_path, 'trainingset')
+            with open('{}trainingsetList.txt'.format(self.root_path), encoding='utf-8-sig') as f:
+                sequence_names = f.read().splitlines()
+            sequence_names = _filter_bad_sequence_names(sequence_names, 'train')
+        elif self.data_split[0] == 'test':
+            root_path = os.path.join(self.root_path, 'testingset')
+            with open('{}testingsetList.txt'.format(self.root_path), encoding='utf-8-sig') as f:
+                sequence_names = f.read().splitlines()
+            sequence_names = _filter_bad_sequence_names(sequence_names, 'test')
+        else:
+            raise NotImplementedError('Incorrect data split')
+
+        # Set the total number of sequences (Optional, for progress bar)
+        constructor.set_total_number_of_sequences(len(sequence_names))
+
+        # Set the bounding box format (Optional, 'XYXY' or 'XYWH', default for XYWH)
+        constructor.set_bounding_box_format('XYWH')
+
+        for sequence_name in sequence_names:
+            with constructor.new_sequence() as sequence_constructor:
+                sequence_constructor.set_name(sequence_name)
+
+                sequence_path = os.path.join(root_path, sequence_name)
+                # groundtruth.txt: the path of the bounding boxes file
+                boxes_path = os.path.join(sequence_path, 'init.txt')
+                frames_path_v = os.path.join(sequence_path, 'visible')
+                frames_path_i = os.path.join(sequence_path, 'infrared')
+
+                # load bounding boxes using numpy
+                boxes = np.loadtxt(boxes_path, delimiter=',')
+
+                frame_ids_v = _list_frame_files(frames_path_v)
+                frame_ids_i = _list_frame_files(frames_path_i)
+
+                frame_size_v = self._safe_imsize(os.path.join(frames_path_v, frame_ids_v[0]))
+                frame_size_i = self._safe_imsize(os.path.join(frames_path_i, frame_ids_i[0]))
+
+                for frame_id_v, frame_id_i, box in zip(frame_ids_v, frame_ids_i, boxes):
+                    # frame_path: the path of the frame image,
+                    # assuming the frame image is named as 0001.jpg, 0002.jpg, ...
+
+                    frame_path_v = os.path.join(frames_path_v, frame_id_v)
+                    frame_path_i = os.path.join(frames_path_i, frame_id_i)
+
+                    with sequence_constructor.new_frame() as frame_constructor:
+                        # set the frame path and image size
+                        # image_size is optional (will be read from the image if not provided)
+                        frame_constructor.set_path((frame_path_v, frame_path_i), (frame_size_v, frame_size_i))
+                        # set the bounding box
+                        # validity is optional (False for fully occluded or out-of-view or not annotated)
+                        frame_constructor.set_bounding_box(box, validity=True)
+
+    @staticmethod
+    def _safe_imsize(img_path):
+        try:
+            with Image.open(img_path) as img:
+                return img.size
+        except (FileNotFoundError, UnidentifiedImageError):
+            return None
+
+
+def _list_frame_files(frames_path):
+    frame_ids = []
+    for frame_id in sorted(os.listdir(frames_path)):
+        frame_path = os.path.join(frames_path, frame_id)
+        if not os.path.isfile(frame_path):
+            continue
+        if os.path.splitext(frame_id)[1].lower() not in _IMAGE_FILE_EXTENSIONS:
+            continue
+        frame_ids.append(frame_id)
+    assert len(frame_ids) > 0, f'no frame image files found in {frames_path}'
+    return frame_ids

@@ -1,0 +1,79 @@
+name: "DINOv2/B-224"
+
+logging:
+  category: "MMLoRAT"
+  tags:
+    - "DINOv2"
+    - "base"
+    - "224"
+    - "LoRA"
+
+type: "MMLoRAT"
+
+common:
+  template_size: [ 112, 112 ]
+  search_region_size: [ 224, 224 ]
+  template_feat_size: [ 8, 8 ]
+  search_region_feat_size: &search_region_feat_size [ 16, 16 ]
+  response_map_size: *search_region_feat_size
+  template_feat_data_layout: "NLC"
+  interpolation_mode: "bilinear"
+  interpolation_align_corners: false
+  normalization: "lasher"
+  enable_online_template: true
+
+model:
+  type: "dinov2"
+  backbone:
+    type: "DINOv2"
+    parameters:
+      name: "ViT-B/14"
+      acc: "default"
+  lora:
+    r: 64
+    alpha: 64
+    dropout: 0.
+    use_rslora: false
+  mtf:
+    enable: false
+    type: "tensor_ring"
+    rank: 4
+    ranks: []
+    inter_dim: 8
+    gate_init: 0.0
+    dropout: 0.
+    mode_gate: false
+    mode_gate_init: 0.0
+    mode_gate_max_delta: 0.5
+    modality_scale: false
+    modality_scale_init: 0.0
+    modality_scale_max_delta: 0.5
+    nonlinear: false
+    nonlinear_hidden_dim: 64
+    nonlinear_dropout: 0.
+    nonlinear_init_zero: true
+    loc: []
+    head_fusion: false
+    train_only: false
+    train_head: false
+    trainable: true
+  tase:
+    enable: false
+    subspace_dim: 8
+    gamma_init: 0.0
+    lambda_pos_init: 0.0
+    lambda_neg_init: 0.0
+    base_pos: 1.0
+    eps: 1.e-4
+    dropout: 0.
+    input_norm: false
+    nonlinear: false
+    nonlinear_hidden_dim: 64
+    nonlinear_dropout: 0.
+    nonlinear_init_zero: true
+    loc: []
+    train_only: false
+    train_head: false
+    trainable: true
+
+run: !include "../run.yaml"
